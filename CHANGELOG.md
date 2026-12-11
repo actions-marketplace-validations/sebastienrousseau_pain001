@@ -9,13 +9,170 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- docs.pain001.com is served by Cloudflare Workers static assets
+  instead of GitHub Pages. `wrangler.jsonc` defines the
+  `pain001-docs-preview` Worker on workers.dev and, under
+  `env.production`, `pain001-docs` on the route `docs.pain001.com/*`.
+  `docs.yml` still builds the manual with warnings as errors, then calls
+  the new `deploy-cloudflare.yml`: a preview from `feat/**` pushes,
+  production from `main`, and a wrangler dry run on pull requests.
+- The manual's URLs drop `.html` (`html_link_suffix = ""`), because the
+  Worker answers `/page.html` with a redirect to `/page`. Canonicals,
+  the sitemap, the retired-URL stubs and links to a directory's index
+  (`/evidence/`) name the URL the Worker serves with a 200, and a
+  missing page answers with `docs/_extra/404.html` and status 404.
+- The README and OPERATIONS.md link the interactive API reference at
+  `https://docs.pain001.com/api-reference`; the
+  `sebastienrousseau.github.io/pain001` address served by GitHub Pages
+  is retired.
+
+## [0.0.96] - 2026-12-06
+
+### Changed
+
+- Release 0.0.96 in lockstep with the pain001 suite. The library is
+  unchanged; the suite release carries the five SDKs' suite
+  consistency workflow and pain001.com's accessibility fixes.
+
+- The shared suite conformance file is split by theme into
+  `tests/test_suite_conformance.py` (versioning, the coverage gate, the
+  Python floor) and `tests/test_suite_conformance_tooling.py` (shipped
+  files, toolchain, CI), each within the 500-line file ceiling and each
+  with its own canonical stamp. Every assertion is unchanged;
+  `_dev_spec` is split into helpers to bring it under the complexity
+  ceilings, and a new check fails if either file goes missing.
+
+- Dependency updates from Dependabot #433 to #441: codeql-action
+  4.39.5, lxml 6.2.1 (the `sign` and `fast` extras), redis 8.2.0 (the
+  `redis` extra), uvicorn 0.56.0 (the `api` extra, and its hashed CI
+  lock), and the development tools diff-cover 11.0.5, fakeredis
+  2.41.0, filelock 4.3.3, httpx 0.29.0 and mutmut 3.10.0.
+
+## [0.0.95] - 2026-12-06
+
+### Changed
+
+- Release 0.0.95 in lockstep with the pain001 suite. The library is
+  unchanged beyond its version. The suite release carries the
+  dependency advisories that arrived after 0.0.94: filelock 4.3.3 in
+  pain001-mockbank's image and fuzz toolchain, and minimatch 11.0.10
+  in pain001-lsp's VS Code extension and pain001.com's build tools.
+
+## [0.0.94] - 2026-12-05
+
+### Changed
+
+- Release 0.0.94 in lockstep with the pain001 suite. The library is
+  unchanged beyond its version. The suite release carries
+  pain001-loader-mt101's lint and test locks agreeing on one rpds-py,
+  and pain001.com's contact form, accessibility fixes and a corrected
+  privacy statement on `/try/`.
+
+## [0.0.93] - 2026-12-04
+
+### Changed
+
+- Release 0.0.93 in lockstep with the pain001 suite. It publishes
+  pain001.com, pain001-sdk-go and pain001-sdk-dotnet, whose 0.0.92
+  Release runs stopped at tag verification.
+- Package metadata, licence headers and contact instructions name the
+  GitHub noreply address instead of a personal one, and security or
+  conduct reports go through GitHub private vulnerability reporting.
+  Signing identities are unchanged, so existing signed tags still
+  verify.
+- `KEYS.asc` trusts a third maintainer signing key,
+  `SHA256:YW6A305mrqvkDIkp1SY4E3K3kUlgnQx3vm3pSoYfu/0`
+  (ECDSA P-256, held in Secretive on rousseau-mb-neo). It signed the
+  v0.0.92 tag but was not in the key list at that commit, so
+  `git verify-tag v0.0.92` fails against the `KEYS.asc` the tag points
+  at and succeeds against this one.
+- The release wheel can be rebuilt byte for byte. `[build-system]`
+  pins `poetry-core==2.5.0`, the version
+  `.github/requirements/release.txt` locks, and the tag build uses
+  that locked backend instead of the one bundled with Poetry. The
+  build also makes a second wheel from the source tree and fails
+  unless it is identical to the wheel built from the sdist. That step
+  lives in `.github/actions/build-dist`, which a new `dist` CI job
+  also runs on every branch and pull request, so the release build is
+  proven before a tag exists rather than first run on one. Its first
+  run found that `.github/requirements/release.txt`, compiled on
+  macOS, lacked keyring's Linux-only dependencies, so
+  `pip --require-hashes` refused it on the runner; it is now compiled
+  with `uv pip compile --universal`, which adds them with platform
+  markers and moves no existing pin.
+  The 0.0.92 wheel on PyPI rebuilds identically from the `v0.0.92`
+  tag with poetry-core 2.4.0, the version that built it.
+- The Python classifiers are declared (3.11 to 3.14, the versions CI
+  tests) rather than derived by the backend, which with poetry-core
+  2.5.0 would also claim 3.15. On 3.15, `google-re2` has no wheel
+  and does not build from source, so the development environment
+  cannot be installed there and CI does not test it.
+
+## [0.0.92] - 2026-12-03
+
+### Security
+
+- `verify_signature`, `verify_xml_signature` and `pain001
+  verify-signature` refuse a `ds:Signature` that holds anything but
+  `SignedInfo`, `SignatureValue` and `KeyInfo`, or any element outside
+  the XML-DSig namespaces (GHSA-vgfq-m5h2-hfw5, affecting 0.0.72 to
+  0.0.91). The enveloped transform removes the whole Signature before
+  the digest, so XML added inside it, such as a `ds:Object` holding a
+  second pain.002 report or camt.053 statement, was not signed, yet the
+  file verified against the trust anchor and `parse_pain002_report`
+  and `parse_camt053_statement` then returned the added content. Such a
+  file is now reported as not valid, with a reason naming the element.
+  Reported by Aleksandr Kovalko (@gistrec).
+
 ### Fixed
 
+- The ecosystem check (`make ecosystem-check` and the `check-ecosystem`
+  action the family's Suite Consistency workflows call) retries a
+  registry's HTTP 429, 5xx answer or timeout up to three times within
+  60 seconds, honouring `Retry-After`, instead of failing the run on the
+  first one. A single 429 from Maven Central failed
+  pain001-plugin-template's Suite Consistency run on 2026-11-30.
 - docs.pain001.com names its home page `https://docs.pain001.com/` as
   canonical and lists that URL in `sitemap.xml`, rather than
   `index.html`. Every link points at the root, so Search Console
   reported the root as a duplicate whose canonical Google chose
   differently, and `index.html` as a page with a redirect.
+
+### Changed
+
+- Release 0.0.92 in lockstep with the pain001 suite.
+- The weekly full mutation run's ratchet holds again. New contract
+  tests kill the mutants it flagged (in the v09 to v12 preparer,
+  payment-record coercion, lazy imports, BIC validation, batch
+  consistency, streaming and XSD limits), and `mutation-baseline.json`
+  is re-recorded from a full run of this release: 2,382 surviving
+  mutants in 446 functions, down from 5,879 in 702, a score of 91.7%.
+  The old baseline came from a run in which two leaking tests made
+  unrelated tests fail, so mutmut counted false kills.
+- Dependencies, in place of Dependabot `#417` to `#425`:
+
+  | Package | From | To | Where |
+  | :--- | :--- | :--- | :--- |
+  | github/codeql-action | 4.39.3 | 4.39.4 | CodeQL, Scorecard and zizmor workflows, `action.yml` |
+  | ossf/scorecard-action | 2.5.0 | 2.6.0 | Scorecard workflow |
+  | certifi | 2026.10.23 | 2026.11.20 | poetry.lock, docs and release locks |
+  | pyyaml | 6.0.3 | 6.0.4 | runtime range, requirements.txt, poetry.lock, API and docs locks |
+  | fastapi | 0.163.1 | 0.165.0 | `api` extra range, poetry.lock, API lock |
+  | starlette | 1.3.1 | 1.10.0 | poetry.lock, API lock (required by fastapi 0.165.0) |
+  | holidays | 0.108 | 0.109 | optional range, poetry.lock |
+  | hypothesis | 6.170.15 | 6.170.27 | dev group, poetry.lock |
+  | types-paramiko | 5.1.0.20261030 | 5.1.0.20261125 | dev group, poetry.lock |
+  | types-pyyaml | 6.0.12.20261113 | 6.0.12.20261122 | dev group, poetry.lock |
+  | types-setuptools | 84.2.0.20261104 | 84.2.0.20261122 | poetry.lock |
+
+  Dependabot's fastapi PR failed CI because it moved the `api` extra's
+  floor to 0.165.0 while the hash-pinned API lock still installed
+  0.163.1, which `test_runtime_locks_satisfy_package_metadata` rejects;
+  the API lock now moves with it. The certifi floor stays at
+  2026.10.19, the first release fixed for GHSA-6q48-6c7w-9gw2, as
+  `tests/test_advisory_floors.py` requires: only the locks move.
 
 ## [0.0.91] - 2026-11-24
 
